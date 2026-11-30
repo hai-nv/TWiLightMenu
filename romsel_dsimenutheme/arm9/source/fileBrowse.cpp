@@ -60,6 +60,16 @@
 
 static void ensureSysShortcutIcon(const char *name);
 
+// Virtual WiFi switch in the root row: the entry name carries the current state, so the
+// icon and cover are found by name like every other shortcut (icons/WiFi On.dsisys.png,
+// boxart/WiFi Off.dsisys.png, ...).
+static const char *wifiEntryName(void) {
+	return ms().wifiLed ? "WiFi On.dsisys" : "WiFi Off.dsisys";
+}
+static bool isWifiEntry(const std::string &name) {
+	return name == "WiFi On.dsisys" || name == "WiFi Off.dsisys";
+}
+
 #define SCREEN_COLS 32
 #define ENTRIES_PER_SCREEN 15
 #define ENTRIES_START_ROW 3
@@ -541,8 +551,13 @@ void getDirectoryContents(std::vector<DirEntry> &dirContents, const std::vector<
 				return strcasecmp(e.name.c_str(), "Utils") == 0;
 			});
 			auto dsiMenuIt = head.insert(utilsIt == head.end() ? head.end() : utilsIt + 1, dsiMenuEntry);
-			// Power Off goes right after DSi Menu (icon: icons/Power Off.dsisys.png)
-			head.insert(dsiMenuIt + 1, DirEntry("Power Off.dsisys", false, file_count, false));
+			// WiFi switch goes right after DSi Menu, then Power Off (icons: icons/<name>.dsisys.png)
+			auto lastIt = dsiMenuIt;
+			if (isDSiMode() && !sys().i2cBricked()) {
+				lastIt = head.insert(dsiMenuIt + 1, DirEntry(wifiEntryName(), false, file_count, false));
+				file_count++;
+			}
+			head.insert(lastIt + 1, DirEntry("Power Off.dsisys", false, file_count, false));
 			file_count++;
 			dirContents.insert(dirContents.begin(), head.begin(), head.end());
 			recalculateBoxesCount();
@@ -1721,8 +1736,8 @@ static bool launchNandSystemTitle(const char *typeDir, const char *idPrefix) {
 	exitToSystemMenu();
 	return true;
 }
-// Yes/No box for the virtual "Power Off" entry. Returns true when the user pressed A.
-static bool confirmPowerOff(void) {
+// Yes/No box for the virtual "Power Off" and "WiFi" entries. Returns true when the user pressed A.
+static bool confirmDialog(const char *title, const char *question) {
 	const bool saturn = (ms().theme == TWLSettings::EThemeSaturn);
 	if (saturn) {
 		snd().playStartup();
@@ -1746,8 +1761,8 @@ static bool confirmPowerOff(void) {
 		while (!dboxStopped) { bgOperations(true); }
 	}
 	// Same layout as the hide/delete (X) box: name top left, question in the middle
-	printSmall(false, 16, 66, "Power Off", Alignment::left, FontPalette::dialog);
-	printSmall(false, 0, 112, "Power off the console?", Alignment::center, FontPalette::dialog);
+	printSmall(false, 16, 66, title, Alignment::left, FontPalette::dialog);
+	printSmall(false, 0, 112, question, Alignment::center, FontPalette::dialog);
 	updateText(false);
 	for (int i = 0; i < 90; i++) {
 		bgOperations(true);
@@ -4339,8 +4354,23 @@ std::string browseForFile(const std::vector<std::string_view> extensionList) {
 					exitToSystemMenu();
 					continue;
 				} else if (entry->name == "Power Off.dsisys") {
-					if (confirmPowerOff()) {
+					if (confirmDialog("Power Off", "Power off the console?")) {
 						powerOffConsole();
+					}
+					continue;
+				} else if (isWifiEntry(entry->name)) {
+					const bool turnOn = !ms().wifiLed;
+					if (confirmDialog(turnOn ? "WiFi On" : "WiFi Off", turnOn ? "Turn WiFi on?" : "Turn WiFi off?")) {
+						ms().wifiLed = turnOn;
+						ms().saveSettings();
+						fifoSendValue32(FIFO_USER_02, turnOn ? 0x57494631 : 0x57494630); // 'WIF1' / 'WIF0'
+						// The entry is renamed, so its icon and cover follow the new state
+						entry->name = wifiEntryName();
+						getGameInfo(false, entry->name.c_str(), CURPOS);
+						iconUpdate(false, entry->name.c_str(), CURPOS);
+						boxArtSlotLoaded[CURPOS] = false;
+						boxArtLoaded = false;
+						bannerTextShown = false;
 					}
 					continue;
 				} else if (entry->name == "DSi Settings.dsisys" || entry->name == "DSi Camera.dsicam") {
