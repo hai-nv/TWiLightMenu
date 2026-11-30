@@ -1072,6 +1072,12 @@ void customSleep() {
 		powerOff(PM_BACKLIGHT_TOP);
 	}
 	powerOff(PM_BACKLIGHT_BOTTOM);
+	// Switch the WiFi radio off while the lid is closed. ms().wifiLed (the user's setting) is left
+	// alone, so the radio is brought back below if it was on.
+	const bool wifiWasOn = isDSiMode() && ms().wifiLed;
+	if (wifiWasOn) {
+		fifoSendValue32(FIFO_USER_02, 0x57494630); // 'WIF0'
+	}
 	// Real sleep: ask the ARM7 (libnds) to halt until the lid opens.
 	fifoSendValue32(FIFO_PM, PM_REQ_SLEEP_ENABLE);
 	fifoSendValue32(FIFO_PM, PM_REQ_SLEEP);
@@ -1085,6 +1091,9 @@ void customSleep() {
 		swiWaitForVBlank();
 	}
 	fifoSendValue32(FIFO_PM, PM_REQ_SLEEP_DISABLE);
+	if (wifiWasOn) {
+		fifoSendValue32(FIFO_USER_02, 0x57494631); // 'WIF1'
+	}
 	if (ms().lidSound && tc().playLidSound()) {
 		snd().playLidOpen();
 	}
