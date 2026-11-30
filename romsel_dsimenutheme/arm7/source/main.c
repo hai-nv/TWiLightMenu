@@ -87,6 +87,20 @@ void PowerOffConsole() {
 	writePowerManagement(PM_CONTROL_REG, PM_SYSTEM_PWR);
 }
 
+// Same as the WiFi option of the settings app: DSi power-management i2c register 0x30
+// (0x13 = WiFi on, 0x12 = off) and the SCFG_WL switch of the WiFi chip.
+void SetWifiPower(bool on) {
+	nocashMessage("ARM7 SetWifiPower");
+	if (isDSiMode() && !i2cBricked) {
+		i2cWriteRegister(0x4A, 0x30, on ? 0x13 : 0x12);
+		if (on) {
+			REG_SCFG_WL |= BIT(0);
+		} else {
+			REG_SCFG_WL &= ~BIT(0);
+		}
+	}
+}
+
 typedef void (*pico_loader_7_func_t)(void);
 
 volatile bool reset_pico = false;
@@ -115,6 +129,12 @@ static void menuValue32Handler(u32 value, void* data) {
 			break;
 		case 0x4F464650: // 'OFFP': power off the console
 			PowerOffConsole();
+			break;
+		case 0x57494630: // 'WIF0': WiFi off
+			SetWifiPower(false);
+			break;
+		case 0x57494631: // 'WIF1': WiFi on
+			SetWifiPower(true);
 			break;
 		default:
 			ReturntoDSiMenu();
