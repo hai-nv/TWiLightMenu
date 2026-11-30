@@ -60,11 +60,12 @@
 
 static void ensureSysShortcutIcon(const char *name);
 
-// Virtual WiFi switch in the root row: the entry name carries the current state, so the
-// icon and cover are found by name like every other shortcut (icons/WiFi On.dsisys.png,
-// boxart/WiFi Off.dsisys.png, ...).
+// Virtual WiFi switch in the root row. It is a switch, not an indicator: the entry shows the
+// action A will do (WiFi is on -> "WiFi Off", WiFi is off -> "WiFi On"). The name carries
+// that, so the icon and cover are found by name like every other shortcut
+// (icons/WiFi On.dsisys.png, boxart/WiFi Off.dsisys.png, ...).
 static const char *wifiEntryName(void) {
-	return ms().wifiLed ? "WiFi On.dsisys" : "WiFi Off.dsisys";
+	return ms().wifiLed ? "WiFi Off.dsisys" : "WiFi On.dsisys";
 }
 static bool isWifiEntry(const std::string &name) {
 	return name == "WiFi On.dsisys" || name == "WiFi Off.dsisys";
