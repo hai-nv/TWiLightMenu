@@ -34,6 +34,8 @@
 #include "common/arm7status.h"
 #include "common/picoLoader7.h"
 
+#define REG_SCFG_WL *(vu16*)0x4004020
+
 void my_touchInit();
 void my_installSystemFIFO(void);
 void my_sdmmc_get_cid(int devicenumber, u32 *cid);
