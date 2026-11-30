@@ -1737,7 +1737,7 @@ static bool launchNandSystemTitle(const char *typeDir, const char *idPrefix) {
 	return true;
 }
 // Yes/No box for the virtual "Power Off" and "WiFi" entries. Returns true when the user pressed A.
-static bool confirmDialog(const char *title, const char *question) {
+static bool confirmDialog(const char *title, const char *question, bool closeAfterYes = false) {
 	const bool saturn = (ms().theme == TWLSettings::EThemeSaturn);
 	if (saturn) {
 		snd().playStartup();
@@ -1789,8 +1789,8 @@ static bool confirmDialog(const char *title, const char *question) {
 			break;
 		}
 	}
-	if (yes) {
-		return true;
+	if (yes && !closeAfterYes) {
+		return true; // Power Off: the console goes down with the box still open
 	}
 	showdialogbox = false;
 	if (saturn) {
@@ -1811,7 +1811,7 @@ static bool confirmDialog(const char *title, const char *question) {
 	}
 	dbox_showIcon = false;
 	bannerTextShown = false;
-	return false;
+	return yes;
 }
 
 // Fade out, save settings and ask the ARM7 to cut the power.
@@ -4360,7 +4360,7 @@ std::string browseForFile(const std::vector<std::string_view> extensionList) {
 					continue;
 				} else if (isWifiEntry(entry->name)) {
 					const bool turnOn = !ms().wifiLed;
-					if (confirmDialog(turnOn ? "WiFi On" : "WiFi Off", turnOn ? "Turn WiFi on?" : "Turn WiFi off?")) {
+					if (confirmDialog(turnOn ? "WiFi On" : "WiFi Off", turnOn ? "Turn WiFi on?" : "Turn WiFi off?", true)) {
 						ms().wifiLed = turnOn;
 						ms().saveSettings();
 						fifoSendValue32(FIFO_USER_02, turnOn ? 0x57494631 : 0x57494630); // 'WIF1' / 'WIF0'
